@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数独</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: Georgia, serif;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      user-select: none;
+    }
+    h1 { color: #e2c27d; font-size: 3.5vmin; letter-spacing: 0.3em; font-weight: normal; text-shadow: 0 0 20px rgba(226,194,125,0.4); margin-bottom: 1vmin; }
+    #success { display: none; background: linear-gradient(135deg, #e2c27d, #f5deb3); color: #1a1a2e; padding: 0.6vmin 2.5vmin; border-radius: 4px; margin-bottom: 1vmin; font-weight: bold; font-size: 2vmin; box-shadow: 0 4px 20px rgba(226,194,125,0.5); }
+    #grid { display: grid; grid-template-columns: repeat(9, 6vmin); grid-template-rows: repeat(9, 6vmin); border: 0.4vmin solid #e2c27d; border-radius: 3px; box-shadow: 0 1vmin 4vmin rgba(0,0,0,0.5); background: #0a0a1a; }
+    .cell { width: 6vmin; height: 6vmin; display: flex; align-items: center; justify-content: center; font-size: 3vmin; color: #c8d8e8; cursor: pointer; outline: none; background: #0d1b2e; transition: background 0.12s; }
+    .cell.given { color: #e2c27d; font-weight: bold; cursor: default; }
+    .cell.selected { background: rgba(226,194,125,0.28); }
+    .cell.highlighted { background: rgba(255,255,255,0.05); }
+    .cell.same-num { background: rgba(226,194,125,0.16); }
+    .cell.correct { color: #6ee7b7; }
+    .cell.wrong { color: #f87171; }
+    #numpad { display: grid; grid-template-columns: repeat(9, 5.8vmin); gap: 0.7vmin; margin-top: 1.8vmin; }
+    .num-btn { width: 5.8vmin; height: 5.8vmin; background: rgba(226,194,125,0.1); border: 0.15vmin solid rgba(226,194,125,0.35); border-radius: 3px; color: #e2c27d; font-size: 2.8vmin; font-family: Georgia, serif; cursor: pointer; }
+    .num-btn:active { background: rgba(226,194,125,0.3); }
+    #controls { display: flex; gap: 1.2vmin; margin-top: 1.2vmin; flex-wrap: wrap; justify-content: center; }
+    .ctrl-btn { padding: 0.7vmin 1.8vmin; border-radius: 3px; font-size: 1.9vmin; font-family: Georgia, serif; cursor: pointer; }
+    #btn-del { background: rgba(248,113,113,0.15); border: 0.15vmin solid rgba(248,113,113,0.45); color: #f87171; }
+    #btn-check { background: linear-gradient(135deg,#e2c27d,#c9a84c); border: none; color: #1a1a2e; font-weight: bold; }
+    #btn-hint { background: rgba(110,231,183,0.15); border: 0.15vmin solid rgba(110,231,183,0.4); color: #6ee7b7; }
+    #btn-reset { background: rgba(255,255,255,0.05); border: 0.15vmin solid rgba(255,255,255,0.15); color: #8899aa; }
+    #hint-text { color: #334455; font-size: 1.4vmin; margin-top: 1.2vmin; letter-spacing: 0.05em; }
+  </style>
+</head>
+<body>
+  <h1>数 独</h1>
+  <div id="success">🎉 正解！おめでとうございます！</div>
+  <div id="grid"></div>
+  <div id="numpad"></div>
+  <div id="controls">
+    <button class="ctrl-btn" id="btn-del">← 消去</button>
+    <button class="ctrl-btn" id="btn-check">答え合わせ</button>
+    <button class="ctrl-btn" id="btn-hint">ヒント</button>
+    <button class="ctrl-btn" id="btn-reset">リセット</button>
+  </div>
+  <p id="hint-text">マスをクリック → 数字ボタンで入力　·　矢印キーで移動</p>
+  <script>
+    const GIVEN=[[0,0,0,0,7,0,0,0,0],[0,9,4,0,0,8,0,0,0],[0,1,8,9,0,0,4,0,0],[0,0,5,1,0,0,0,0,9],[1,0,0,0,3,0,0,6,0],[0,7,0,0,0,6,0,0,1],[0,0,1,0,0,0,0,3,0],[0,0,0,0,5,0,1,0,6],[0,0,0,4,0,1,0,7,0]];
+    const SOLUTION=[[3,5,2,6,7,4,9,1,8],[7,9,4,5,1,8,6,2,3],[6,1,8,9,2,3,4,5,7],[2,6,5,1,4,7,3,8,9],[1,4,9,8,3,5,7,6,2],[8,7,3,2,9,6,5,4,1],[5,2,1,7,6,9,8,3,4],[4,8,7,3,5,2,1,9,6],[9,3,6,4,8,1,2,7,5]];
+    let board=GIVEN.map(r=>r.map(v=>v===0?"":String(v))),selected=null,checked=false;
+    const gridEl=document.getElementById("grid");
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++){const cell=document.createElement("div");cell.className="cell"+(GIVEN[r][c]?" given":"");cell.id=`cell-${r}-${c}`;cell.tabIndex=0;cell.style.borderRight=(c+1)%3===0&&c!==8?"0.35vmin solid #e2c27d":"0.15vmin solid #2a3a5a";cell.style.borderBottom=(r+1)%3===0&&r!==8?"0.35vmin solid #e2c27d":"0.15vmin solid #2a3a5a";cell.addEventListener("click",()=>sel(r,c));cell.addEventListener("focus",()=>sel(r,c));cell.addEventListener("keydown",e=>handleKey(e,r,c));gridEl.appendChild(cell);}
+    const numpad=document.getElementById("numpad");
+    for(let n=1;n<=9;n++){const b=document.createElement("button");b.className="num-btn";b.textContent=n;b.addEventListener("click",()=>inputNum(n));numpad.appendChild(b);}
+    document.getElementById("btn-del").addEventListener("click",()=>inputNum(0));
+    document.getElementById("btn-check").addEventListener("click",checkAnswers);
+    document.getElementById("btn-hint").addEventListener("click",giveHint);
+    document.getElementById("btn-reset").addEventListener("click",resetBoard);
+    function sel(r,c){selected=[r,c];render();}
+    function handleKey(e,r,c){if(e.key>="1"&&e.key<="9"&&!GIVEN[r][c]){board[r][c]=e.key;checked=false;render();}if((e.key==="Backspace"||e.key==="Delete")&&!GIVEN[r][c]){board[r][c]="";checked=false;render();}const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};if(m[e.key]){e.preventDefault();const[dr,dc]=m[e.key];const nr=Math.max(0,Math.min(8,r+dr)),nc=Math.max(0,Math.min(8,c+dc));selected=[nr,nc];document.getElementById(`cell-${nr}-${nc}`).focus();render();}}
+    function inputNum(n){if(!selected)return;const[r,c]=selected;if(GIVEN[r][c])return;board[r][c]=n===0?"":String(n);checked=false;document.getElementById("success").style.display="none";render();}
+    function checkAnswers(){checked=true;const ok=board.every((row,r)=>row.every((v,c)=>GIVEN[r][c]||parseInt(v)===SOLUTION[r][c]));const full=board.every(row=>row.every(v=>v!==""));document.getElementById("success").style.display=(ok&&full)?"block":"none";render();}
+    function giveHint(){if(!selected)return;const[r,c]=selected;if(GIVEN[r][c])return;board[r][c]=String(SOLUTION[r][c]);render();}
+    function resetBoard(){board=GIVEN.map(r=>r.map(v=>v===0?"":String(v)));selected=null;checked=false;document.getElementById("success").style.display="none";render();}
+    function render(){for(let r=0;r<9;r++)for(let c=0;c<9;c++){const cell=document.getElementById(`cell-${r}-${c}`);const given=!!GIVEN[r][c];const isSel=selected&&selected[0]===r&&selected[1]===c;const selVal=selected?board[selected[0]][selected[1]]:"";const sameNum=!isSel&&board[r][c]!==""&&selVal!==""&&board[r][c]===selVal;const hl=!isSel&&selected&&!sameNum&&(r===selected[0]||c===selected[1]||(Math.floor(r/3)===Math.floor(selected[0]/3)&&Math.floor(c/3)===Math.floor(selected[1]/3)));let cls="cell";if(given)cls+=" given";if(isSel)cls+=" selected";else if(sameNum)cls+=" same-num";else if(hl)cls+=" highlighted";if(checked&&!given&&board[r][c]!=="")cls+=parseInt(board[r][c])===SOLUTION[r][c]?" correct":" wrong";cell.className=cls;cell.style.borderRight=(c+1)%3===0&&c!==8?"0.35vmin solid #e2c27d":"0.15vmin solid #2a3a5a";cell.style.borderBottom=(r+1)%3===0&&r!==8?"0.35vmin solid #e2c27d":"0.15vmin solid #2a3a5a";cell.textContent=board[r][c];}}
+    render();
+  </script>
+</body>
+</html>
